@@ -8,6 +8,8 @@ from pax8_mcp.server import _gateway_token_var, create_mcp_server
 BASE_URL = "https://api.pax8.com/v1"
 
 EXPECTED_TOOL_NAMES = {
+    "pax8_verify_order", "pax8_verify_invoice", "pax8_verify_company_contact", "pax8_verify_usage_summary",
+    "pax8_count_subscription_history", "pax8_count_product_dependencies",
     "pax8_list_companies",
     "pax8_list_company_contacts",
     "pax8_get_company",
@@ -47,7 +49,7 @@ async def test_tools_list_snapshot(mcp):
 
     names = {t.name for t in tools}
     assert names == EXPECTED_TOOL_NAMES
-    assert len(tools) == 13
+    assert len(tools) == 19
     for tool in tools:
         assert tool.description, f"{tool.name} is missing a description"
 

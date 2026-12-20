@@ -244,3 +244,13 @@ curl -X POST http://localhost:8080/mcp \
 | `MCP_HTTP_PORT` | `8080` | HTTP listen port |
 | `MCP_HTTP_HOST` | `0.0.0.0` | HTTP listen host |
 | `AUTH_MODE` | `gateway` | `gateway` (per-request, SOP-compliant) or `env` (dev only) |
+
+### Scoped Partner metadata
+
+The [Pax8 Partner reference](https://devx.pax8.com/llms.txt) documents the v1 operations.
+`pax8_verify_order`, `pax8_verify_company_contact`, `pax8_verify_invoice` and
+`pax8_verify_usage_summary` cross-check an exact ID on one zero-based, ten-row
+list page before reading its detail. They return only a verification flag.
+The company contact and usage checks also require a company or subscription ID.
+`pax8_count_subscription_history` and `pax8_count_product_dependencies` require
+a trusted explicit grant and remain disabled in the default server.

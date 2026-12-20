@@ -19,7 +19,7 @@ async def test_tools_list_includes_pax8_get_company():
     tools = await mcp.list_tools()
     by_name = {t.name: t for t in tools}
 
-    assert len(tools) == 13
+    assert len(tools) == 19
     assert "pax8_get_company" in by_name
 
     schema = by_name["pax8_get_company"].inputSchema
