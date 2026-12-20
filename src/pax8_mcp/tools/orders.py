@@ -9,7 +9,7 @@ _NO_TOKEN = "Error: No Pax8 token configured. Set PAX8_API_TOKEN or use AUTH_MOD
 
 
 def register(mcp: FastMCP, client_factory: Callable[[], Pax8Client | None]) -> None:
-    @mcp.tool()
+    @mcp.tool(annotations={"readOnlyHint": True})
     async def pax8_list_orders(
         page: int = 0,
         size: int = 10,

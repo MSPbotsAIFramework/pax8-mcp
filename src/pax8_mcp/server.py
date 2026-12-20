@@ -94,7 +94,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
 
     if not settings.has_credentials:
         # Graceful degradation: register only a diagnostic tool when no credentials are available.
-        @mcp.tool()
+        @mcp.tool(annotations={"readOnlyHint": True})
         async def pax8_test_connection() -> str:
             """Test Pax8 API connection. Shows configuration requirements when credentials are missing."""
             return (
