@@ -24,7 +24,7 @@ def bounded(rows, limit=10000):
     return rows
 
 
-def register(mcp, client_factory, *, check_grant=None):
+def register(mcp, client_factory):
     def tool(category, gated=False):
         return mcp.tool(
             annotations=READ,
@@ -87,36 +87,3 @@ def register(mcp, client_factory, *, check_grant=None):
     ) -> str:
         """Verify a summary against one ten-item subscription usage page."""
         return await check("usage-summaries", usage_summary_id, page, subscription_id)
-
-    async def count(record_id, history):
-        name = "pax8_count_subscription_history" if history else "pax8_count_product_dependencies"
-        if check_grant is None or check_grant(name) is not True:
-            return reject("unauthorized")
-        if not ID.fullmatch(record_id):
-            return reject("invalid_argument")
-        client = client_factory()
-        if client is None:
-            return reject("not_configured")
-        try:
-            if history:
-                payload = await client.get(f"/subscriptions/{record_id}/history")
-                return json.dumps({"returned": len(bounded(payload["content"]))})
-            payload = await client.get(f"/products/{record_id}/dependencies")
-            return json.dumps(
-                {
-                    k: len(bounded(payload[k]))
-                    for k in ("productDependencies", "commitmentDependencies")
-                }
-            )
-        except Exception:
-            return reject("upstream_error")
-
-    @tool("products", True)
-    async def pax8_count_product_dependencies(product_id: str) -> str:
-        """Count the product and commitment dependencies of one product."""
-        return await count(product_id, False)
-
-    @tool("subscriptions", True)
-    async def pax8_count_subscription_history(subscription_id: str) -> str:
-        """Count records in a single subscription history response."""
-        return await count(subscription_id, True)

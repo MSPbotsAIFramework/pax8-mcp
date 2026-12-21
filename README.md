@@ -252,5 +252,3 @@ The [Pax8 Partner reference](https://devx.pax8.com/llms.txt) documents the v1 op
 `pax8_verify_usage_summary` cross-check an exact ID on one zero-based, ten-row
 list page before reading its detail. They return only a verification flag.
 The company contact and usage checks also require a company or subscription ID.
-`pax8_count_subscription_history` and `pax8_count_product_dependencies` require
-a trusted explicit grant and remain disabled in the default server.

@@ -67,32 +67,3 @@ async def test_verify(kind, args, path, detail, case):
         client.get.assert_not_called()
     if case in {"unlisted", "over", "wrong_page"}:
         assert client.get.await_count == 1
-
-
-@pytest.mark.parametrize("kind", ["subscription_history", "product_dependencies"])
-async def test_counts(kind):
-    client = AsyncMock()
-    factory = Mock(return_value=client)
-    name = "pax8_count_" + kind
-    history = kind == "subscription_history"
-    args = {"subscription_id" if history else "product_id": ID}
-    for grant in (None, lambda n: False, lambda n: 1):
-        server = FastMCP()
-        register(server, factory, check_grant=grant)
-        assert "unauthorized" in str(await server.call_tool(name, args))
-        factory.assert_not_called()
-    server = FastMCP()
-    register(server, factory, check_grant=lambda n: n == name)
-    client.get.return_value = {
-        "content": [{"private": "hidden"}],
-        "productDependencies": [],
-        "commitmentDependencies": [],
-    }
-    blocks, _ = await server.call_tool(name, args)
-    expected = (
-        {"returned": 1} if history else {"productDependencies": 0, "commitmentDependencies": 0}
-    )
-    assert json.loads(blocks[0].text) == expected
-    client.get.assert_awaited_once_with(
-        f"/subscriptions/{ID}/history" if history else f"/products/{ID}/dependencies"
-    )
