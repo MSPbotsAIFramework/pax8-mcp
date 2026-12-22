@@ -1,3 +1,5 @@
+import asyncio
+import re
 from typing import Any
 
 import httpx
@@ -67,3 +69,50 @@ class Pax8Client:
             except Exception:
                 detail = resp.text
             raise Pax8Error(resp.status_code, str(detail))
+
+
+class GeneratedClient:
+    """Adapter for the spec-generated tools (tools/generated.py): one generic request.
+
+    Generated paths are complete from the API root (for example /v1/companies, /v2/quotes), so the
+    root is the configured base URL without its trailing /vN segment. Only GET is retried (429, 5xx,
+    network); every other method is sent exactly once so a write can never run twice.
+    """
+
+    def __init__(self, client: Pax8Client) -> None:
+        self._client = client
+        self._root = re.sub(r"/v\d+$", "", client._base_url)  # noqa: SLF001 - same package
+
+    async def request(self, method: str, path: str, *, params=None, json_body=None, headers=None, **_unused: Any) -> Any:
+        if not path.startswith("/"):
+            raise Pax8Error(400, "Invalid path")
+        hdrs = {**self._client._headers(), **(headers or {})}  # noqa: SLF001
+        query = {k: v for k, v in (params or {}).items() if v is not None}
+        attempts = 3 if method == "GET" else 1
+        for attempt in range(attempts):
+            try:
+                async with httpx.AsyncClient(timeout=30) as http:
+                    resp = await http.request(method, f"{self._root}{path}", headers=hdrs, params=query, json=json_body)
+            except httpx.HTTPError:
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(0.5 * (attempt + 1))
+                    continue
+                raise
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            break
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json()
+            except Exception:
+                detail = resp.text
+            raise Pax8Error(resp.status_code, str(detail)[:400])
+        if resp.status_code == 204 or not resp.content.strip():
+            return None
+        if "json" not in resp.headers.get("content-type", "json").lower():
+            return {"content_type": resp.headers.get("content-type", ""), "bytes": len(resp.content), "note": "non-JSON body omitted"}
+        try:
+            return resp.json()
+        except ValueError:
+            return {"raw_response": resp.text[:2000]}
