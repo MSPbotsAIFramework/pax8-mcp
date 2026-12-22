@@ -7,6 +7,7 @@ write and high_risk tools additionally need confirm=true. Responses are trimmed.
 """
 import inspect
 import json
+import re
 from typing import Annotated, Any, Literal
 from urllib.parse import quote, unquote
 
@@ -34,12 +35,15 @@ def error_envelope(code: str, message: str, retryable: bool = False, status: int
     return json.dumps({"error": err}, ensure_ascii=False)
 
 
+_SECRET_KEY = re.compile(r"^(authorization|credential|otp)$|secret|passw|token|private_?key|api_?key", re.I)
+
+
 def slim(o: Any, depth: int = 0) -> Any:
     """Drop empty values, cap long strings and lists so responses stay small."""
     if isinstance(o, dict):
         out = {}
         for k, v in o.items():
-            v = slim(v, depth + 1)
+            v = "[redacted]" if _SECRET_KEY.search(str(k)) and isinstance(v, (str, int)) and v != "" else slim(v, depth + 1)
             if v is None or v == "" or v == [] or v == {}:
                 continue
             out[k] = v

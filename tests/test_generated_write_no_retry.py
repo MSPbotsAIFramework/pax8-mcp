@@ -48,3 +48,13 @@ async def test_non_json_body_is_summarised(monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "send", send)
     gc = GeneratedClient(Pax8Client("t", "https://api.pax8.com/v1"))
     assert (await gc.request("GET", "/v2/quote-attachments/x", params={"download": "true"}))["bytes"] == 6
+
+
+def test_slim_redacts_webhook_secrets():
+    from pax8_mcp.tools.generated import slim
+
+    out = slim({"sharedSecret": {"credential": "abc"}, "authorization": "Bearer x", "name": "n",
+                "items": [{"client_secret": "s", "id": 1}]})
+    assert out["sharedSecret"] == "[redacted]" or out["sharedSecret"] == {"credential": "[redacted]"}
+    assert out["authorization"] == "[redacted]" and out["name"] == "n"
+    assert out["items"] == [{"client_secret": "[redacted]", "id": 1}]
