@@ -8,7 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .api_client import Pax8Client
+from .api_client import GeneratedClient, Pax8Client
 from .config import Settings
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ class GatewayTokenMiddleware:
             _gateway_token_var.reset(ctx_token)
 
 
-def create_mcp_server(settings: Settings) -> FastMCP:
+def create_mcp_server(settings: Settings, check_grant: Callable[[str], bool] | None = None) -> FastMCP:
     """Build the FastMCP server instance and register all tools."""
     # DNS-rebinding protection is disabled because the container runs behind
     # mcp-gateway on an internal Docker network and is never publicly exposed.
@@ -122,5 +122,17 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     products.register(mcp, client_factory)
     usage.register(mcp, client_factory)
     checks.register(mcp, client_factory)
+
+    # Spec-generated tools: every one (reads included) is off by default and is only registered
+    # when the server supplies check_grant (explicit-grant gate).
+    from .tools import generated
+    from .tools import query_guard
+    from .tools.paging import shape
+
+    def generated_factory() -> GeneratedClient | None:
+        client = client_factory()
+        return None if client is None else GeneratedClient(client)
+
+    generated.register(mcp, generated_factory, check_grant=check_grant, shape=shape, guard=query_guard.guard)
 
     return mcp
