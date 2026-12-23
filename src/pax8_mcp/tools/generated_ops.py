@@ -1647,8 +1647,8 @@ OPS = [{'name': 'pax8_find_companies',
               'item': None,
               'enum': ['true'],
               'csv': False,
-              'desc': 'Leave unset: download=true returns the file stream, which MCP cannot carry (the tool then reports only content type '
-                      'and size).'}],
+              'desc': 'download=true returns the file as content_base64 when it is small; otherwise only its content type '
+                      'and size.'}],
   'body': None,
   'oid': 'getLibraryAttachmentMetadata'},
  {'name': 'pax8_get_quote_preferences',
@@ -2003,8 +2003,8 @@ OPS = [{'name': 'pax8_find_companies',
               'item': None,
               'enum': ['true'],
               'csv': False,
-              'desc': 'Leave unset: download=true returns the file stream, which MCP cannot carry (the tool then reports only content type '
-                      'and size).'}],
+              'desc': 'download=true returns the file as content_base64 when it is small; otherwise only its content type '
+                      'and size.'}],
   'body': None,
   'oid': 'getAttachmentMetadata'},
  {'name': 'pax8_add_line_items',
@@ -3108,3 +3108,15 @@ OPS = [{'name': 'pax8_find_companies',
               'desc': ''}],
   'body': None,
   'oid': 'getLatestProvisionDetail'}]
+
+# Hand-maintained additions below (not produced by the generator).
+from .generated_files import FILE_OPS  # noqa: E402
+
+OPS.extend(FILE_OPS)
+
+# Never returned: webhook shared secrets and authorization headers, tokens, credentials.
+DROP_FIELDS = ("authorization", "sharedSecret", "shared_secret", "secret", "clientSecret", "client_secret", "password",
+               "accessToken", "access_token", "token", "apiKey", "api_key", "credential", "credentials")
+DROP_PATTERN = r"secret|passw|token|authoriz|credential|api[_-]?key|private[_-]?key"
+# No live account has called any of these tools yet.
+UNTESTED = True

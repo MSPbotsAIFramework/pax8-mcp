@@ -55,6 +55,5 @@ def test_slim_redacts_webhook_secrets():
 
     out = slim({"sharedSecret": {"credential": "abc"}, "authorization": "Bearer x", "name": "n",
                 "items": [{"client_secret": "s", "id": 1}]})
-    assert out["sharedSecret"] == "[redacted]" or out["sharedSecret"] == {"credential": "[redacted]"}
-    assert out["authorization"] == "[redacted]" and out["name"] == "n"
-    assert out["items"] == [{"client_secret": "[redacted]", "id": 1}]
+    assert "sharedSecret" not in out and "authorization" not in out and out["name"] == "n"
+    assert out["items"] == [{"id": 1}]
