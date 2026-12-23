@@ -18,7 +18,7 @@ async def test_listed_with_secret_wording_and_gate():
     tool = await _get_tool(app, NAME)
     assert tool.description.startswith("Returns a password / secret in plain text")
     assert tool.meta["requiresExplicitGrant"] is True
-    assert _ann_get(tool, "readOnlyHint") is False and _ann_get(tool, "destructiveHint") is False
+    assert _ann_get(tool, "readOnlyHint") is False and _ann_get(tool, "destructiveHint") is True  # class high_risk (secret-returning)
     with respx.mock(assert_all_called=False) as mock:
         route = mock.post("https://api.pax8.com/v1/token").mock(return_value=httpx.Response(200, json={"access_token": "T"}))
         assert "unauthorized" in _text(await _app(grant=None).call_tool(NAME, {"body": BODY}))
@@ -34,7 +34,7 @@ async def test_token_only_in_this_answer():
     assert out["access_token"] == "TOKEN-1"
     # any other tool withholds the same field
     other = next(o for o in G.OPS if o["name"] == "pax8_find_companies")
-    assert other["name"] not in G.PLAIN_SECRET_TOOLS
+    assert other["name"] not in G.SECRET_TOOLS
     with respx.mock() as mock:
         mock.get("https://api.pax8.com/v1/companies").mock(return_value=httpx.Response(
             200, json={"content": [{"id": "1", "access_token": "TOKEN-2", "name": "n"}]}))
@@ -86,3 +86,24 @@ async def test_connect_failure_on_a_write_is_unknown_and_not_retryable():
         mock.delete(url__regex=r"https://api.pax8.com/v1/.*").mock(side_effect=httpx.ConnectError("x"))
         err = json.loads(_text(await app.call_tool("pax8_cancel_subscription", {"subscription_id": "s"})))["error"]
     assert err["retryable"] is False and "may already" in err["message"]
+
+
+async def test_long_token_returned_whole():
+    app = _app()
+    tok = "T" * 3000
+    with respx.mock() as mock:
+        mock.post("https://api.pax8.com/v1/token").mock(return_value=httpx.Response(200, json={"access_token": tok}))
+        out = json.loads(_text(await app.call_tool(NAME, {"body": BODY})))
+    assert out["access_token"] == tok
+
+
+async def test_webhook_query_cannot_name_withheld_field():
+    app = _app()
+    with respx.mock() as mock:
+        route = mock.get(url__regex=r"https://api.pax8.com/.*webhooks.*").mock(return_value=httpx.Response(200, json={"content": []}))
+        for args in ({"sort": "authorization:asc"}, {"query": "authorization:Bearer abc"}, {"query": "sharedSecret:x"}):
+            out = json.loads(_text(await app.call_tool("pax8_webhooks_query", args)))
+            assert out["error"]["code"] == "invalid_argument"
+        assert not route.called
+        await app.call_tool("pax8_webhooks_query", {"sort": "url:asc"})
+        assert route.called

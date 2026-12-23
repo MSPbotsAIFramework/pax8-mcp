@@ -123,7 +123,7 @@ def _args(op):
 
 _GRANT = {"fn": lambda n: True}
 _APP = FastMCP("t")
-G.register(_APP, FACTORY, check_grant=lambda n: _GRANT["fn"](n), served=("read", "restricted_read", "write", "high_risk"))
+G.register(_APP, FACTORY, check_grant=lambda n: _GRANT["fn"](n), guard=__import__("pax8_mcp.tools.query_guard", fromlist=["guard"]).guard, served=("read", "restricted_read", "write", "high_risk"))
 
 
 def _app(grant=lambda n: True):

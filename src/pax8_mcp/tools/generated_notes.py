@@ -3,12 +3,12 @@ from .generated_ops import OPS
 
 NEVER_SERVED = frozenset()
 # Returns a bearer token in plain text; only this tool's answer carries it (never logged, never in errors).
-PLAIN_SECRET_TOOLS = frozenset({"pax8_create_access_token"})
+SECRET_TOOLS = {"pax8_create_access_token": "[sensitive data: returns a bearer access token in plain text; the token appears only in this tool's answer]"}
 
 
 def describe(op):
     if op["name"] == "pax8_create_access_token":
-        return ("Returns a password / secret in plain text: a new Pax8 bearer access token (valid 24 hours) for the client id and "
+        return ("A new Pax8 bearer access token (valid 24 hours) for the client id and "
                 "secret given in the body. The client secret you send is not stored or logged by this server.")
     return op["summary"]
 
