@@ -120,8 +120,8 @@ def test_file_ops_present_and_classified():
     assert len({o["name"] for o in OPS}) == len(OPS)
 
 
-def test_all_tools_marked_untested_and_only_reads_served():
-    assert generated.UNTESTED is True and generated.SERVED == ("read",)
+def test_all_tools_marked_untested_and_all_classes_served():
+    assert generated.UNTESTED is True and generated.SERVED == ("read", "restricted_read", "write", "high_risk")
 
 
 def test_secrets_withheld():
@@ -153,3 +153,32 @@ def test_quotes_list_uses_limit_wording():
     op = _op("pax8_get_quotes_list")
     note = json.loads(shape(op, {}, {"content": [{"id": i} for i in range(60)], "page": {"number": 0, "totalPages": 3}}))["_paging"]
     assert "limit<=50" in note and "page=1" in note
+
+
+async def test_old_update_subscription_unknown_outcome_and_429():
+    from mcp.server.fastmcp import FastMCP
+    from pax8_mcp.tools import subscriptions
+
+    mcp = FastMCP("t")
+    subscriptions.register(mcp, lambda: Pax8Client("t", "https://api.pax8.com/v1"))
+    fn = mcp._tool_manager.get_tool("pax8_update_subscription").fn
+    seen = []
+    with respx.mock() as mock:
+        for status, want_retry in ((500, False), (302, False), (429, True)):
+            route = mock.put("https://api.pax8.com/v1/subscriptions/s1").mock(return_value=httpx.Response(status))
+            out = json.loads(await fn(subscription_id="s1", quantity=2))
+            err = out["error"]
+            assert route.call_count == 1 + len(seen) and err["retryable"] is want_retry, status
+            seen.append(status)
+            assert ("may already" in err["message"]) is (not want_retry)
+        mock.put("https://api.pax8.com/v1/subscriptions/s1").mock(
+            return_value=httpx.Response(200, text="<html>", headers={"content-type": "application/json"}))
+        assert "may already" in await fn(subscription_id="s1", quantity=2)
+        mock.put("https://api.pax8.com/v1/subscriptions/s1").mock(return_value=httpx.Response(400, json={"message": "bad"}))
+        assert (await fn(subscription_id="s1", quantity=2)).startswith("Error 400")
+
+
+def test_paging_hint_names_the_page_params_when_cut():
+    op = _op("pax8_find_companies")
+    data = {"content": [{"id": i, "x": list(range(60))} for i in range(3)]}
+    assert "no paging parameter" not in shape(op, {}, data)

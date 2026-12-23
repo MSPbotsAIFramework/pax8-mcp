@@ -28,7 +28,7 @@ class Pax8Error(Exception):
         super().__init__(message if unknown else f"Pax8 API error {status_code}: {message}")
 
     def to_envelope(self) -> str:
-        err = {"code": "upstream_error", "message": self.message[:400], "retryable": False}
+        err = {"code": "not_sent" if getattr(self, "refused", None) is True and getattr(self, "retryable", None) is True and self.status_code == 0 else "upstream_error", "message": self.message[:400], "retryable": getattr(self, "retryable", False) is True}
         if self.status_code:
             err["http_status"] = self.status_code
         return json.dumps({"error": err}, ensure_ascii=False)
@@ -72,14 +72,13 @@ class Pax8Client:
             return resp.json() if resp.status_code != 204 else None
 
     async def put(self, path: str, json_body: dict | None = None) -> Any:
-        async with httpx.AsyncClient() as client:
-            resp = await client.put(
-                f"{self._base_url}{path}",
-                headers=self._headers(),
-                json=self._clean_params(json_body),
-            )
-            self._raise_for_status(resp)
-            return resp.json() if resp.status_code != 204 else None
+        """Sent once through the write-once client: no redirect, no retry, unknown outcomes say so."""
+        gc = GeneratedClient(self)
+        prefix = self._base_url[len(gc._root):]  # noqa: SLF001 - same package; e.g. "/v1"
+        result = await gc.request("PUT", f"{prefix}{path}", json_body=self._clean_params(json_body))
+        if isinstance(result, dict) and (set(result) == {"raw_response"} or {"content_type", "bytes"} <= set(result)):
+            raise _unknown(200, "Pax8 answered HTTP 200 with a body that is not JSON")
+        return result
 
     def _raise_for_status(self, resp: httpx.Response) -> None:
         if resp.status_code >= 400:
@@ -144,6 +143,8 @@ class GeneratedClient:
         if multipart_body is not None:
             files, data = _files(multipart_body)
             hdrs.pop("Content-Type", None)  # httpx sets the multipart boundary
+        if path == "/v1/token":  # the token endpoint is unauthenticated: do not send the stored credential to it
+            hdrs.pop("Authorization", None)
         query = {k: v for k, v in (params or {}).items() if v is not None}
         attempts = 1 if write else 3
         resp = None

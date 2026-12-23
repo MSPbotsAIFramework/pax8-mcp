@@ -3110,9 +3110,10 @@ OPS = [{'name': 'pax8_find_companies',
   'oid': 'getLatestProvisionDetail'}]
 
 # Hand-maintained additions below (not produced by the generator).
-from .generated_files import FILE_OPS  # noqa: E402
+from .generated_files import FILE_OPS, TOKEN_OPS  # noqa: E402
 
 OPS.extend(FILE_OPS)
+OPS.extend(TOKEN_OPS)
 
 # Never returned: webhook shared secrets and authorization headers, tokens, credentials.
 DROP_FIELDS = ("authorization", "sharedSecret", "shared_secret", "secret", "clientSecret", "client_secret", "password",

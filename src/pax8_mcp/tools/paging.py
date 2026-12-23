@@ -24,7 +24,7 @@ def shape(op: dict, kw: dict, data: Any) -> str | None:
                      f"ask for {size_arg or 'a smaller size'}<={generated.MAX_ITEMS} and step page to read all of them.")
     if isinstance(number, int) and isinstance(total, int) and number + 1 < total and "page" in {p["py"] for p in op["params"]}:
         notes.append(f"More pages exist: page {number + 1} of {total} is next (call again with page={number + 1}).")
-    text = generated.render(data)
+    text = generated.render(data, frozenset(p["py"] for p in op["params"]))
     cut = text.startswith('{"truncated": true')
     if cut:
         notes.append("The answer was cut at the size limit; use a smaller page size and step through the pages.")

@@ -35,3 +35,13 @@ FILE_OPS = [
      "body": {"kind": "multipart", "ct": "multipart/form-data", "req": True,
               "desc": "New file: {\"attachment\": " + _FILE + "}"}},
 ]
+
+# POST /v1/token: the one operation that hands out a bearer token. Its answer is the only place the token appears.
+TOKEN_OPS = [
+    {"name": "pax8_create_access_token", "oid": "createAccessToken", "method": "POST", "path": "/v1/token", "cls": "write",
+     "summary": "Create a new access token. Body: {\"client_id\", \"client_secret\", \"audience\" (https://api.pax8.com, api://p8p.client, "
+                "api://provisioning or api://usage), \"grant_type\": \"client_credentials\"}.",
+     "params": [],
+     "body": {"kind": "json", "ct": "application/json", "req": True,
+              "desc": "{client_id, client_secret, audience, grant_type='client_credentials'}"}},
+]

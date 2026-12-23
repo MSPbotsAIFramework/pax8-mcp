@@ -142,4 +142,6 @@ def register(mcp: FastMCP, client_factory: Callable[[], Pax8Client | None]) -> N
             )
             return json.dumps(result, indent=2)
         except Pax8Error as e:
+            if hasattr(e, "refused"):  # unknown outcome or rate limit: say so, with the right retryable flag
+                return e.to_envelope()
             return f"Error {e.status_code}: {e.message}"
