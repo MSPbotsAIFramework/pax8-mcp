@@ -21,14 +21,20 @@ class Pax8Error(Exception):
         self.message = message
         if refused is not None:
             self.refused = refused
+            self.write = True  # the client worded it itself: generated tools use to_envelope as is
         if retryable is not None:
             self.retryable = retryable
         if unknown:
             self._code = "upstream_error"
         super().__init__(message if unknown else f"Pax8 API error {status_code}: {message}")
 
+    def _env_code(self) -> str:
+        if getattr(self, "refused", None) is True and getattr(self, "retryable", None) is True:
+            return "rate_limited" if self.status_code == 429 else "not_sent"
+        return "upstream_error"
+
     def to_envelope(self) -> str:
-        err = {"code": "not_sent" if getattr(self, "refused", None) is True and getattr(self, "retryable", None) is True and self.status_code == 0 else "upstream_error", "message": self.message[:400], "retryable": getattr(self, "retryable", False) is True}
+        err = {"code": self._env_code(), "message": self.message[:400], "retryable": getattr(self, "retryable", False) is True}
         if self.status_code:
             err["http_status"] = self.status_code
         return json.dumps({"error": err}, ensure_ascii=False)
@@ -90,7 +96,6 @@ class Pax8Client:
 
 
 _DOWNLOAD_MAX = 15000  # bytes returned inline as base64; a tool answer is capped at about 24000 characters
-_NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 def _unknown(status: int, what: str) -> Pax8Error:
@@ -160,9 +165,7 @@ class GeneratedClient:
                     continue
                 if not write:
                     raise
-                if isinstance(exc, _NOT_SENT):
-                    raise Pax8Error(0, "Could not connect to Pax8. The change was not sent; it can be sent again.",
-                                    refused=True, retryable=True) from exc
+                # even a failed connect may have reached Pax8 through a proxy: treat every network failure as unknown
                 raise _unknown(0, "Pax8 did not answer") from exc
             if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
                 await asyncio.sleep(0.5 * (attempt + 1))

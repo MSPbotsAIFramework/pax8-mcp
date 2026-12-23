@@ -45,7 +45,7 @@ async def test_timeout_is_unknown_and_connect_failure_is_not_sent():
         route.mock(side_effect=httpx.ConnectError("c"))
         with pytest.raises(Pax8Error) as e2:
             await _gc().request("PUT", "/v1/subscriptions/s", json_body={})
-        assert e2.value.retryable is True and e2.value.refused is True
+        assert e2.value.retryable is False and "may already" in e2.value.message
 
 
 async def test_429_write_is_not_carried_out_and_retryable():

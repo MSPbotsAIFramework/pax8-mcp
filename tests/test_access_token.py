@@ -78,3 +78,11 @@ async def test_write_answered_with_html_is_unknown():
         mock.delete(url__regex=r"https://api.pax8.com/v1/.*").mock(return_value=httpx.Response(200, text="<html>", headers={"content-type": "text/html"}))
         text = _text(await app.call_tool("pax8_cancel_subscription", {"subscription_id": "s"}))
     assert "may already" in text
+
+
+async def test_connect_failure_on_a_write_is_unknown_and_not_retryable():
+    app = _app()
+    with respx.mock() as mock:
+        mock.delete(url__regex=r"https://api.pax8.com/v1/.*").mock(side_effect=httpx.ConnectError("x"))
+        err = json.loads(_text(await app.call_tool("pax8_cancel_subscription", {"subscription_id": "s"})))["error"]
+    assert err["retryable"] is False and "may already" in err["message"]
